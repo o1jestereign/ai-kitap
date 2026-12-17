@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src https://generativelanguage.googleapis.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Кітап</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 1. Токен экраны -->
+  <section id="screenToken" class="screen">
+    <div class="token-layout">
+      <div class="card">
+        <div class="logo"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M6 10c6-2 12-2 18 2v28c-6-4-12-4-18-2z" fill="#8b73f0"/><path d="M42 10c-6-2-12-2-18 2v28c6-4 12-4 18-2z" fill="#6c4fe0"/></svg></div>
+        <h1>AI Кітап</h1>
+        <p class="sub">Жұмыс істеу үшін Gemini API токенін енгізіңіз.<br>Токен осы компьютерде сақталады (оң жақ тізім).</p>
+        <form id="tokenForm">
+          <input id="tokenInput" type="password" placeholder="AI Studio токені (AIzaSy... немесе AQ...)" autocomplete="off" spellcheck="false">
+          <input id="tokenName" type="text" placeholder="Токен атауы (міндетті емес)" autocomplete="off" spellcheck="false" maxlength="40">
+          <button class="btn primary" id="tokenBtn" type="submit">Жалғастыру</button>
+        </form>
+        <div class="error" id="tokenError"></div>
+        <a class="hint-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Токенді қайдан алуға болады?</a>
+      </div>
+
+      <!-- Оң жақтағы сақталған токендер блогы -->
+      <div class="token-sidebar">
+        <div class="ts-head">
+          <div class="ts-title">Сақталған токендер</div>
+          <div class="ts-sub">Тізімнен басып, бірден кіруге болады</div>
+        </div>
+        <div class="ts-list" id="savedTokenList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. PDF тіркеу экраны -->
+  <section id="screenUpload" class="screen hidden">
+    <div class="card wide">
+      <button class="link-btn top-right" id="changeToken">Токенді ауыстыру</button>
+      <div class="logo"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><path d="M6 10c6-2 12-2 18 2v28c-6-4-12-4-18-2z" fill="#8b73f0"/><path d="M42 10c-6-2-12-2-18 2v28c6-4 12-4 18-2z" fill="#6c4fe0"/></svg></div>
+      <h1>PDF файлды тіркеңіз</h1>
+      <p class="sub">Кітапты осы жерге сүйреп әкеліңіз немесе батырманы басыңыз.</p>
+      <div class="drop" id="dropZone">
+        <div class="drop-icon">⬆</div>
+        <div>PDF файлды осында тастаңыз</div>
+        <button class="btn primary" id="pickBtn" type="button">Файл таңдау</button>
+      </div>
+      <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+      <div class="recent hidden" id="recentWrap">
+        <div class="recent-title">Соңғы кітаптар</div>
+        <div class="recent-list" id="recentList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Оқу экраны -->
+  <section id="screenReader" class="reader hidden">
+    <aside class="toc">
+      <div class="toc-head">
+        <div>
+          <div class="eyebrow">МАЗМҰНЫ</div>
+          <div class="book-name" id="bookName"></div>
+        </div>
+      </div>
+      <div class="toc-body" id="tocBody"></div>
+      <div class="toc-foot">
+        <button class="btn ghost small" id="regenBtn">↻ Мазмұнды қайта жасау</button>
+        <button class="btn ghost small" id="newBookBtn">＋ Басқа кітап</button>
+      </div>
+    </aside>
+
+    <main class="stage-wrap">
+      <div class="toolbar">
+        <button class="ib" id="tocToggle" title="Мазмұн">☰</button>
+        <div class="spacer"></div>
+        <button class="ib" id="prevBtn" title="Алдыңғы бет">‹</button>
+        <input id="pageInput" type="text" inputmode="numeric" value="1">
+        <span class="total">/ <span id="pageTotal">–</span></span>
+        <button class="ib" id="nextBtn" title="Келесі бет">›</button>
+        <span class="sep"></span>
+        <button class="ib" id="zoomOut" title="Кішірейту">−</button>
+        <span id="zoomLabel" class="total">100%</span>
+        <button class="ib" id="zoomIn" title="Үлкейту">+</button>
+        <div class="spacer"></div>
+        <div class="view-tools" id="viewTools">
+          <button class="ib" id="searchBtn" title="Кітаптан іздеу (Ctrl+F)">⌕</button>
+          <button class="ib" id="nightBtn" title="Түнгі режим">☾</button>
+          <button class="ib" id="fullBtn" title="Толық экран (F11)">⛶</button>
+          <button class="tb-btn ai-btn" id="aiBtn" title="ИИ көмекші: түсіндіру, аударма, тест">✦ ИИ</button>
+        </div>
+        <button class="tb-btn" id="editBtn" title="PDF-ті өңдеу">✎ PDF-ті өңдеу</button>
+        <div class="ed-tools hidden" id="edTools">
+          <button class="tb-btn tool" data-tool="text" title="Бар мәтінді өзгерту">✎ Өзгерту</button>
+          <button class="tb-btn tool" data-tool="add" title="Жаңа мәтін қосу">＋ Мәтін</button>
+          <button class="tb-btn tool" data-tool="erase" title="Аймақты өшіру">⌫ Өшіргіш</button>
+          <button class="tb-btn tool" data-tool="image" title="Сурет қою">▣ Сурет</button>
+          <span class="sep"></span>
+          <button class="ib" id="undoBtn" title="Болдырмау (Ctrl+Z)">↶</button>
+          <button class="ib" id="redoBtn" title="Қайтару (Ctrl+Y)">↷</button>
+          <span class="sep"></span>
+          <button class="tb-btn primary" id="saveBtn" title="Ctrl+S">Сақтау</button>
+          <button class="tb-btn" id="exitEditBtn">✕ Шығу</button>
+        </div>
+        <input id="edImageInput" type="file" accept="image/png,image/jpeg,image/gif,image/bmp,image/webp" hidden>
+      </div>
+      <div class="search-bar hidden" id="searchBar">
+        <input id="searchInput" type="text" placeholder="Кітаптан іздеу…" autocomplete="off" spellcheck="false">
+        <span id="searchCount" class="search-count"></span>
+        <button class="ib" id="searchPrev" title="Алдыңғы (Shift+Enter)">↑</button>
+        <button class="ib" id="searchNext" title="Келесі (Enter)">↓</button>
+        <button class="ib" id="searchClose" title="Жабу (Esc)">✕</button>
+      </div>
+      <div class="stage" id="stage">
+        <button class="nav left" id="navLeft" aria-label="Алдыңғы">‹</button>
+        <div class="book" id="book"><canvas id="canvas"></canvas><div class="textLayer" id="textLayer"></div><div id="overlay"></div></div>
+        <button class="nav right" id="navRight" aria-label="Келесі">›</button>
+        <div class="loading hidden" id="loading"><div class="spin"></div><span id="loadingText">Жүктелуде…</span></div>
+      </div>
+      <div class="foot-hint" id="footHint"><kbd>←</kbd> <kbd>→</kbd> <kbd>Space</kbd> — бет ауыстыру</div>
+    </main>
+
+    <aside class="ai-panel hidden" id="aiPanel">
+      <div class="ai-head">
+        <div class="ai-title">✦ ИИ көмекші</div>
+        <button class="ib" id="aiClose" title="Жабу">✕</button>
+      </div>
+      <div class="ai-scope">
+        <label>Не туралы
+          <select id="aiScope">
+            <option value="page">Осы бет</option>
+            <option value="sel">Белгіленген мәтін</option>
+            <option value="chapter">Осы тарау</option>
+          </select>
+        </label>
+        <label>Жауап тілі
+          <select id="aiLang">
+            <option value="kk">Қазақша</option>
+            <option value="ru">Орысша</option>
+            <option value="en">Ағылшынша</option>
+          </select>
+        </label>
+        <div class="ai-scope-hint" id="aiScopeHint"></div>
+      </div>
+      <div class="ai-actions">
+        <button class="btn ghost small" data-act="explain">Түсіндір</button>
+        <button class="btn ghost small" data-act="summary">Қысқаша</button>
+        <button class="btn ghost small" data-act="translate">Аудар</button>
+        <button class="btn ghost small" data-act="quiz">Тест жаса</button>
+        <button class="btn ghost small" data-act="terms">Терминдер</button>
+      </div>
+      <div class="ai-out" id="aiOut">
+        <div class="ai-empty">Беттегі мәтінді тінтуірмен белгілеп немесе жай ғана батырманы басыңыз.<br><br>Сканерленген беттерді де ИИ суретінен оқиды.</div>
+      </div>
+      <form class="ai-ask" id="aiAskForm">
+        <textarea id="aiQuestion" rows="2" placeholder="Кітап бойынша сұрағыңыз… (Enter — жіберу)"></textarea>
+        <button class="btn primary small" id="aiAskBtn" type="submit">Сұрау</button>
+      </form>
+    </aside>
+  </section>
+
+  <!-- Құпиясөз терезесі -->
+  <div class="modal hidden" id="pwModal">
+    <form class="modal-card" id="pwForm">
+      <div class="modal-title">Құпиясөз</div>
+      <div class="modal-text" id="pwText"></div>
+      <input id="pwInput" type="password" autocomplete="off" spellcheck="false">
+      <div class="modal-row">
+        <button class="btn ghost small" id="pwCancel" type="button">Бас тарту</button>
+        <button class="btn primary small" type="submit">Ашу</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="lib/pdf.min.js"></script>
+  <script src="lib/pdf.worker.min.js"></script>
+  <script src="app.js"></script>
+  <script src="lib/pdf-lib.min.js"></script>
+  <script src="lib/fontkit.umd.js"></script>
+  <script src="lib/fonts.js"></script>
+  <script src="pdf_text_remove.js"></script>
+  <script src="editor.js"></script>
+  <script src="reader_extras.js"></script>
+  <script src="ai_panel.js"></script>
+</body>
+</html>
+
